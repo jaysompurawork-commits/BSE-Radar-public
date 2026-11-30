@@ -1,0 +1,109 @@
+name: Agnes + Gemini Live Smoke Test
+
+on:
+  push:
+    branches:
+      - remotion-cloud-test
+  workflow_dispatch:
+
+jobs:
+  agnes-gemini-live-smoke:
+    name: Agnes + Gemini live smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: agnes-gemini-live-smoke
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js (for Remotion rendering engine)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install system deps (ffmpeg)
+        run: sudo apt-get update -y && sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Remotion npm dependencies
+        working-directory: production/remotion
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify required secrets are present
+        env:
+          GOOGLE_AI_API_KEY: ${{ secrets.GOOGLE_AI_API_KEY }}
+          AGNES_API_KEY: ${{ secrets.AGNES_API_KEY }}
+        run: |
+          if [ -z "$GOOGLE_AI_API_KEY" ]; then
+            echo "ERROR: GOOGLE_AI_API_KEY secret is not configured in this repository."
+            echo "Add it via GitHub Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if [ -z "$AGNES_API_KEY" ]; then
+            echo "ERROR: AGNES_API_KEY secret is not configured in this repository."
+            echo "Add it via GitHub Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          echo "Both required secrets are present (values not logged)."
+
+      - name: Run Agnes + Gemini live smoke test
+        env:
+          ZERO_RUPEE_MODE: 'true'
+          SHORTS_KILL_SWITCH: 'on'
+          PUBLIC_PUBLISH_ENABLED: 'false'
+          AGNES_ALLOW_PAID: 'false'
+          GOOGLE_AI_API_KEY: ${{ secrets.GOOGLE_AI_API_KEY }}
+          AGNES_API_KEY: ${{ secrets.AGNES_API_KEY }}
+          PRODUCTION_ID: 'agnes_gemini_live_smoke'
+          CATEGORY: 'facts_mysteries'
+          LANGUAGE: 'en-IN'
+          TEST_DURATION_SECONDS: '6'
+        run: |
+          mkdir -p $RUNNER_TEMP/agnes-gemini-smoke
+          python test_agnes_gemini_smoke.py
+
+      - name: Collect smoke-test outputs
+        if: always()
+        run: |
+          mkdir -p agnes_gemini_artifacts
+          SMOKE_DIR="$RUNNER_TEMP/agnes-gemini-smoke"
+          if [ -d "$SMOKE_DIR" ]; then
+            cp "$SMOKE_DIR"/* agnes_gemini_artifacts/ 2>/dev/null || true
+          fi
+          echo "=== agnes_gemini_artifacts ==="
+          ls -la agnes_gemini_artifacts/ 2>/dev/null || echo "(empty)"
+
+      - name: Upload live smoke test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agnes-gemini-live-video-preview
+          path: agnes_gemini_artifacts/
+          retention-days: 7
+
+      - name: Clean up temporary media (zero repo storage)
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/agnes-gemini-smoke" agnes_gemini_artifacts work output assets jobs 2>/dev/null || true
+          echo "Temporary media cleaned."
+
+      - name: Verify no media committed to Git
+        if: always()
+        run: |
+          git status --porcelain | grep -E '\.(mp4|mp3|wav|png|jpg|jpeg)$' && \
+            echo "ERROR: media files found in working tree!" && exit 1 || \
+            echo "OK — no media files in working tree"
+          git ls-files --others --exclude-standard | grep -E '\.(mp4|mp3|wav|png|jpg|jpeg)$' && \
+            echo "ERROR: untracked media files found!" && exit 1 || \
+            echo "OK — no untracked media files"

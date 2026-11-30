@@ -552,16 +552,28 @@ class AgnesApiClient:
         duration_seconds: int = 6,
         aspect_ratio: str = "9:16",
         operation: str = "video_generation",
-        # ── Keyframe / first_frame mode (documented v2.5 fields only) ─────── #
+        # ── Keyframe / first_frame mode (documented v2.5 protocol) ────────── #
         keyframe_mode: Optional[bool] = None,
         first_frame_image: Optional[str] = None,
     ) -> VideoGenerationResult:
         """Request async video generation via POST /v1/videos.
 
-        Supports keyframe (first_frame) mode: when ``first_frame_image`` is
-        provided along with ``keyframe_mode=True``, the video is generated
-        from the image reference (character/scene consistency). Resolution is
-        720P (1280x720) at 9:16, duration 4-12s (default 6s).
+        Implements the documented Agnes Video 2.5 protocol:
+
+            {
+              "model": "agnes-video-2.5-flash",
+              "mode": "keyframe",
+              "prompt": "Detailed cinematic motion description",
+              "first_frame": "IMAGE_URL_OR_BASE64",
+              "seconds": "6",
+              "size": "720P",
+              "aspect_ratio": "9:16",
+              "n": 1
+            }
+
+        When ``first_frame_image`` is provided along with ``keyframe_mode=True``,
+        the video is generated from the image reference (character/scene
+        consistency). Resolution is 720P (1280x720) at 9:16, duration 6s.
 
         Returns VideoGenerationResult with video_id for polling. The video is
         not ready yet — call poll_video() until status is completed/failed.
@@ -579,21 +591,20 @@ class AgnesApiClient:
                 error="AGNES_API_KEY not set — cannot call Agnes API.",
             )
 
-        # Clamp duration to the supported 4-12s window for v2.5.
-        duration = max(4, min(12, int(duration_seconds)))
+        # Clamp duration to the supported window for v2.5 (documented as 6s).
+        seconds = str(max(4, min(12, int(duration_seconds))))
 
         payload: Dict[str, Any] = {
-            "prompt": prompt,
             "model": model,
-            "duration_seconds": duration,
+            "mode": "keyframe" if keyframe_mode else "text",
+            "prompt": prompt,
+            "seconds": seconds,
+            "size": "720P",
             "aspect_ratio": aspect_ratio,
-            # Documented v2.5 fields: 720P resolution + keyframe mode.
-            "resolution": "720P",
+            "n": 1,
         }
-        if keyframe_mode is not None:
-            payload["keyframe_mode"] = bool(keyframe_mode)
         if first_frame_image:
-            payload["first_frame_image"] = first_frame_image
+            payload["first_frame"] = first_frame_image
 
         resp = self._request(
             "POST", "/v1/videos", body=payload, operation=operation, model=model
