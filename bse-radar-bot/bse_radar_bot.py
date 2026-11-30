@@ -9,6 +9,7 @@ DRY_RUN, SEND_CLOSED_NOTICE, PAPER_TRADING, NEWS_API_KEY
 import logging
 import os
 import sys
+import time
 import traceback
 from datetime import date
 
@@ -31,8 +32,23 @@ log = logging.getLogger("bse_radar")
 
 __all__ = ["send_telegram", "build_message", "main"]
 
+# ── Hacker-proof send settings ────────────────────────────────────────────────
+TELEGRAM_MAX_RETRIES = 3          # retry send up to 3 times on transient failure
+TELEGRAM_RETRY_BACKOFF = 4.0      # seconds between retries
+
+FALLBACK_MESSAGE = (
+    "⚠️ <b>BSE Radar Bot — partial data</b>\n"
+    "Some stocks could not be fetched (yfinance rate-limit/delisting). "
+    "Here are the predictions we could compute:\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "{body}\n"
+    "📊 Data: Real NSE/BSE prices (yfinance) · retrying on next scheduled scan\n"
+    "📌 <i>Not SEBI-registered investment advice. Trade at your own risk.</i>\n"
+)
+
 
 def send_telegram(message: str, bot_token: str, chat_ids: list[str]) -> None:
+    """Send to all chats with retry on transient failure."""
     url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
     for chat_id in chat_ids:
         payload = {
@@ -41,9 +57,25 @@ def send_telegram(message: str, bot_token: str, chat_ids: list[str]) -> None:
             "parse_mode": "HTML",
             "disable_web_page_preview": True,
         }
-        resp = requests.post(url, json=payload, timeout=30)
-        resp.raise_for_status()
-        log.info("Sent to chat %s — ok=%s", chat_id, resp.json().get("ok"))
+        last_exc = None
+        for attempt in range(1, TELEGRAM_MAX_RETRIES + 1):
+            try:
+                resp = requests.post(url, json=payload, timeout=30)
+                resp.raise_for_status()
+                log.info("Sent to chat %s — ok=%s (attempt %d)",
+                         chat_id, resp.json().get("ok"), attempt)
+                break  # success
+            except Exception as exc:
+                last_exc = exc
+                log.warning("Send to chat %s failed (attempt %d/%d): %s",
+                            chat_id, attempt, TELEGRAM_MAX_RETRIES, exc)
+                if attempt < TELEGRAM_MAX_RETRIES:
+                    time.sleep(TELEGRAM_RETRY_BACKOFF * attempt)
+        else:
+            # all retries exhausted
+            log.error("Failed to send to chat %s after %d attempts: %s",
+                      chat_id, TELEGRAM_MAX_RETRIES, last_exc)
+            raise
 
 
 def build_message(report_type: str) -> str:
@@ -111,15 +143,31 @@ def main() -> None:
         return
 
     # ── Build message ───────────────────────────────────────────────────────
+    message = ""
     try:
         message = build_message(report_type)
     except Exception as exc:
         log.error("Report build failed: %s\n%s", exc, traceback.format_exc())
-        sys.exit(1)
+        # Never send blank — fall back to a useful message so user still gets a ping
+        message = (
+            f"⚠️ <b>BSE Radar Bot — report build error</b>\n"
+            f"⏰ {now_ist().strftime('%I:%M:%S %p IST')} | type: {report_type}\n"
+            f"━━━━━━━━━━━━━━━━━━━━\n"
+            f"Some scans failed ({type(exc).__name__}). Retrying on next scheduled run.\n"
+            f"{reports.SEBI_DISCLAIMER_SHORT}"
+        )
+        log.warning("Built empty message — using fallback so user still gets a ping")
 
-    if not message:
-        log.info("Empty report — nothing to send.")
-        return
+    # ── Guarantee: never send a blank/useless message ───────────────────────
+    if not message or not message.strip():
+        message = (
+            f"⚠️ <b>BSE Radar Bot — no predictions available</b>\n"
+            f"⏰ {now_ist().strftime('%I:%M:%S %p IST')} | type: {report_type}\n"
+            f"━━━━━━━━━━━━━━━━━━━━\n"
+            f"No scan data returned this cycle. Retrying on next scheduled run.\n"
+            f"{reports.SEBI_DISCLAIMER_SHORT}"
+        )
+        log.warning("Built empty message — using fallback so user still gets a ping")
 
     # ── Dry run / paper trading ─────────────────────────────────────────────
     if DRY_RUN or PAPER_TRADING:
@@ -140,7 +188,7 @@ def main() -> None:
     try:
         send_telegram(message, TELEGRAM_BOT_TOKEN, ids)
     except Exception as exc:
-        log.error("Telegram send failed: %s", exc)
+        log.error("Telegram send failed after all retries: %s", exc)
         sys.exit(1)
 
     log.info("Done — %s report sent to %d chat(s).", report_type, len(ids))
