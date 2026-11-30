@@ -32,12 +32,13 @@ jobs:
         run: sudo apt-get update -y && sudo apt-get install -y ffmpeg
 
       - name: Install Python dependencies
+        working-directory: youtube-shorts-factory
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Install Remotion npm dependencies
-        working-directory: production/remotion
+        working-directory: youtube-shorts-factory/production/remotion
         run: npm ci --no-audit --no-fund
 
       - name: Verify required secrets are present
@@ -58,6 +59,7 @@ jobs:
           echo "Both required secrets are present (values not logged)."
 
       - name: Run Agnes + Gemini live smoke test
+        working-directory: youtube-shorts-factory
         env:
           ZERO_RUPEE_MODE: 'true'
           SHORTS_KILL_SWITCH: 'on'
@@ -75,6 +77,7 @@ jobs:
 
       - name: Collect smoke-test outputs
         if: always()
+        working-directory: youtube-shorts-factory
         run: |
           mkdir -p agnes_gemini_artifacts
           SMOKE_DIR="$RUNNER_TEMP/agnes-gemini-smoke"
@@ -89,13 +92,13 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: agnes-gemini-live-video-preview
-          path: agnes_gemini_artifacts/
+          path: youtube-shorts-factory/agnes_gemini_artifacts/
           retention-days: 7
 
       - name: Clean up temporary media (zero repo storage)
         if: always()
         run: |
-          rm -rf "$RUNNER_TEMP/agnes-gemini-smoke" agnes_gemini_artifacts work output assets jobs 2>/dev/null || true
+          rm -rf "$RUNNER_TEMP/agnes-gemini-smoke" youtube-shorts-factory/agnes_gemini_artifacts youtube-shorts-factory/work youtube-shorts-factory/output youtube-shorts-factory/assets youtube-shorts-factory/jobs 2>/dev/null || true
           echo "Temporary media cleaned."
 
       - name: Verify no media committed to Git
