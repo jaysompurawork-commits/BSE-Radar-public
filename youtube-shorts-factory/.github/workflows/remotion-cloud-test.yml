@@ -1,0 +1,176 @@
+name: YouTube Shorts Factory — Agnes + Gemini Production (remotion-cloud-test)
+
+on:
+  push:
+    branches:
+      - remotion-cloud-test
+  workflow_dispatch:
+    inputs:
+      production_id:
+        description: 'Production ID for this test run'
+        required: false
+        default: 'remotion_cloud_test'
+        type: string
+      category:
+        description: 'Category to test (facts_mysteries, science, history, ...)'
+        required: false
+        default: 'facts_mysteries'
+        type: string
+      language:
+        description: 'Language code (en-IN, hi-IN, gu-IN)'
+        required: false
+        default: 'en-IN'
+        type: string
+      dry_run:
+        description: 'Private test only — never publish publicly'
+        required: false
+        default: 'true'
+        type: boolean
+      duration_seconds:
+        description: 'Test video duration in seconds (10-15)'
+        required: false
+        default: '15'
+        type: string
+
+jobs:
+  agnes-gemini-production:
+    name: Agnes + Gemini production test
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: shorts-factory-agnes-gemini
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js (for Remotion rendering engine)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install system deps (ffmpeg)
+        run: sudo apt-get update -y && sudo apt-get install -y ffmpeg
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Remotion npm dependencies
+        working-directory: production/remotion
+        run: npm ci --no-audit --no-fund
+
+      - name: Run Agnes + Gemini production pipeline (all departments)
+        env:
+          # Zero-rupee mode: no paid APIs, CPU-only FFmpeg.
+          ZERO_RUPEE_MODE: 'true'
+          # Force private test mode — never public while under test.
+          SHORTS_KILL_SWITCH: 'on'
+          PUBLIC_PUBLISH_ENABLED: 'false'
+          # Billing protection — paid Agnes providers never used silently.
+          AGNES_ALLOW_PAID: 'false'
+          # Secrets from GitHub repository settings (never committed).
+          AGNES_API_KEY: ${{ secrets.AGNES_API_KEY }}
+          GOOGLE_AI_API_KEY: ${{ secrets.GOOGLE_AI_API_KEY }}
+          PRODUCTION_ID: ${{ github.event.inputs.production_id || 'remotion_cloud_test' }}
+          CATEGORY: ${{ github.event.inputs.category || 'facts_mysteries' }}
+          LANGUAGE: ${{ github.event.inputs.language || 'en-IN' }}
+          DRY_RUN: ${{ github.event.inputs.dry_run != 'false' }}
+          TEST_DURATION_SECONDS: ${{ github.event.inputs.duration_seconds || '15' }}
+        run: |
+          python test_integration_harness.py
+
+      - name: Collect artifacts (MP4, contact sheet, script, storyboard, QA JSON)
+        if: always()
+        run: |
+          mkdir -p agnes_gemini_artifacts
+          MANIFEST=$(ls work/demo/*_manifest.json 2>/dev/null | sort | tail -1 || true)
+          if [ -n "$MANIFEST" ]; then
+            echo "=== Manifest: $MANIFEST ==="
+            # Copy rendered MP4.
+            MP4_PATH=$(python -c "import json; d=json.load(open('$MANIFEST')); print(d.get('edit',{}).get('video_path',''))" 2>/dev/null || true)
+            if [ -n "$MP4_PATH" ] && [ -f "$MP4_PATH" ]; then
+              cp "$MP4_PATH" agnes_gemini_artifacts/test_video.mp4
+              echo "Copied MP4: $MP4_PATH"
+            else
+              echo "(no MP4 found in manifest)"
+            fi
+            # Copy QA contact sheet.
+            CONTACT_SHEET=$(python -c "import json; d=json.load(open('$MANIFEST')); print((d.get('qa') or {}).get('contact_sheet',''))" 2>/dev/null || true)
+            if [ -n "$CONTACT_SHEET" ] && [ -f "$CONTACT_SHEET" ]; then
+              cp "$CONTACT_SHEET" agnes_gemini_artifacts/contact_sheet.png
+              echo "Copied contact sheet: $CONTACT_SHEET"
+            else
+              echo "(no contact sheet found in manifest)"
+            fi
+            # Copy script deliverable.
+            python -c "import json; d=json.load(open('$MANIFEST')); json.dump(d.get('gemini',{}).get('script',{}), open('agnes_gemini_artifacts/script.json','w'), indent=2)" 2>/dev/null || echo "{}" > agnes_gemini_artifacts/script.json
+            # Copy storyboard (direction) deliverable.
+            python -c "import json; d=json.load(open('$MANIFEST')); json.dump(d.get('direction',{}), open('agnes_gemini_artifacts/storyboard.json','w'), indent=2)" 2>/dev/null || echo "{}" > agnes_gemini_artifacts/storyboard.json
+            # Save QA report JSON.
+            python -c "import json; d=json.load(open('$MANIFEST')); json.dump(d.get('qa',{}), open('agnes_gemini_artifacts/qa_report.json','w'), indent=2)" 2>/dev/null || echo "{}" > agnes_gemini_artifacts/qa_report.json
+            # Save Agnes media manifest.
+            python -c "import json; d=json.load(open('$MANIFEST')); json.dump(d.get('agnes',{}), open('agnes_gemini_artifacts/agnes_media.json','w'), indent=2)" 2>/dev/null || echo "{}" > agnes_gemini_artifacts/agnes_media.json
+            echo "=== agnes_gemini_artifacts contents ==="
+            ls -la agnes_gemini_artifacts/ 2>/dev/null || echo "(empty)"
+          else
+            echo "(no manifest found)"
+          fi
+
+      - name: Show production manifest
+        if: always()
+        run: |
+          echo "=== Production manifest ==="
+          ls work/demo/*_manifest.json 2>/dev/null | sort | tail -1 | xargs cat 2>/dev/null || echo "(no manifest found)"
+          echo
+          echo "=== QA result ==="
+          ls work/demo/*_manifest.json 2>/dev/null | sort | tail -1 | \
+            python -c "import sys,json; d=json.load(sys.stdin); \
+            qa=d.get('qa') or {}; \
+            print('score:', qa.get('score','n/a')); \
+            print('passed:', qa.get('passed','n/a')); \
+            print('issues:', qa.get('issues',[])); \
+            print('critical:', qa.get('critical_errors',[])); \
+            print('contact_sheet:', qa.get('contact_sheet','n/a'))" 2>/dev/null || echo "(no QA data)"
+          echo
+          echo "=== Publish result ==="
+          ls work/demo/*_manifest.json 2>/dev/null | sort | tail -1 | \
+            python -c "import sys,json; d=json.load(sys.stdin); \
+            pub=d.get('publish') or {}; \
+            print('status:', pub.get('status','n/a')); \
+            print('public:', pub.get('public','n/a'))" 2>/dev/null || echo "(no publish data)"
+
+      - name: Upload test artifacts (MP4, contact sheet, script, storyboard, QA JSON)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agnes-gemini-test-artifacts
+          path: agnes_gemini_artifacts/
+          retention-days: 30
+
+      - name: Clean up all temporary media (zero local storage)
+        if: always()
+        run: |
+          echo "=== Cleaning temp media ==="
+          rm -rf work output assets jobs agnes_gemini_artifacts 2>/dev/null || true
+          echo "=== Temp dir leftovers (should be empty) ==="
+          ls /tmp/shorts_*.mp4 /tmp/studio_clips_* /tmp/short_render_* /tmp/animation_clips_* /tmp/short_fallback_* /tmp/short_final_* 2>/dev/null || echo "(clean — no leftover files)"
+          ls work output assets jobs 2>/dev/null || echo "(clean — no work dirs remain)"
+
+      - name: Verify no media committed to Git
+        if: always()
+        run: |
+          echo "=== Git status check (no MP4/audio should be tracked) ==="
+          git status --porcelain | grep -E '\.(mp4|mp3|wav|png|jpg|jpeg)$' && \
+            echo "ERROR: media files found in working tree!" && exit 1 || \
+            echo "OK — no media files in working tree"
+          # Confirm nothing untracked that is a media file.
+          git ls-files --others --exclude-standard | grep -E '\.(mp4|mp3|wav|png|jpg|jpeg)$' && \
+            echo "ERROR: untracked media files found!" && exit 1 || \
+            echo "OK — no untracked media files"
