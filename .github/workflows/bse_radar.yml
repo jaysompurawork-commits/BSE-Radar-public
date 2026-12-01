@@ -2,12 +2,12 @@ name: BSE Radar Bot
 
 on:
   schedule:
-    # Pre-market: 8:15 AM IST = 2:45 AM UTC (weekdays)
-    - cron: '45 2 * * 1-5'
-    # Intraday: every 10 min, 9:30 AM–3:00 PM IST = 4:00–9:30 AM UTC (weekdays)
-    - cron: '*/10 4-9 * * 1-5'
-    # Post-market: 3:45 PM IST = 10:15 AM UTC (weekdays)
-    - cron: '15 10 * * 1-5'
+    # Pre-market: 9:00 AM IST = 3:30 AM UTC (weekdays)
+    - cron: '30 3 * * 1-5'
+    # Intraday: every 10 min, 9:00 AM–3:15 PM IST = 3:30 AM–9:45 AM UTC (weekdays)
+    - cron: '*/10 3,4,5,6,7,8,9 * * 1-5'
+    # Post-market: 3:20 PM IST = 9:50 AM UTC (weekdays)
+    - cron: '50 9 * * 1-5'
 
   # Manual trigger from GitHub Actions tab
   workflow_dispatch:
@@ -24,10 +24,10 @@ on:
 
 jobs:
   pre-market:
-    name: Pre-Market Brief (8:15 AM IST)
+    name: Pre-Market Brief (9:00 AM IST)
     runs-on: ubuntu-latest
     if: |
-      (github.event_name == 'schedule' && github.event.schedule == '45 2 * * 1-5') ||
+      (github.event_name == 'schedule' && github.event.schedule == '30 3 * * 1-5') ||
       (github.event_name == 'workflow_dispatch' && github.event.inputs.report_type == 'pre')
 
     steps:
@@ -52,7 +52,7 @@ jobs:
     name: Intraday Update (every 10 min)
     runs-on: ubuntu-latest
     if: |
-      (github.event_name == 'schedule' && github.event.schedule == '*/10 4-9 * * 1-5') ||
+      (github.event_name == 'schedule' && github.event.schedule == '*/10 3,4,5,6,7,8,9 * * 1-5') ||
       (github.event_name == 'workflow_dispatch' && github.event.inputs.report_type == 'intraday')
 
     steps:
@@ -74,10 +74,10 @@ jobs:
         run: python bse-radar-bot/bse_radar_bot.py
 
   post-market:
-    name: Post-Market Report (3:45 PM IST)
+    name: Post-Market Report (3:20 PM IST)
     runs-on: ubuntu-latest
     if: |
-      (github.event_name == 'schedule' && github.event.schedule == '15 10 * * 1-5') ||
+      (github.event_name == 'schedule' && github.event.schedule == '50 9 * * 1-5') ||
       (github.event_name == 'workflow_dispatch' && github.event.inputs.report_type == 'post')
 
     steps:

@@ -133,11 +133,14 @@ TARGET1_PCT = 0.5   # Target 1 = ±0.5%
 TARGET2_PCT = 1.0   # Target 2 = ±1.0%
 STOPLOSS_PCT = 0.5  # Stop Loss = ±0.5%
 
-MIN_CONFIDENCE_SHOW = 70      # only show picks >= 70% confidence
-MIN_RR_RATIO = 1.5            # minimum risk:reward ratio
-INTRADAY_MAX_PICKS = 6        # max picks in intraday report
-PRE_MARKET_MAX_PICKS = 8      # max picks in pre-market report
-POST_MARKET_SETUPS = 6        # max setups in post-market report
+# Confidence gate — user wants every message to carry picks regardless of
+# confidence, so we do NOT gate the Top-10 Buy/Sell lists on confidence.
+# Kept only as an informational quality tag on each pick.
+MIN_CONFIDENCE_SHOW = 0       # show all picks (no confidence filtering)
+MIN_RR_RATIO = 1.0            # informational only; not used to drop picks
+INTRADAY_MAX_PICKS = 10       # top 10 BUY + top 10 SELL in intraday report
+PRE_MARKET_MAX_PICKS = 10     # top 10 BUY + top 10 SELL in pre-market report
+POST_MARKET_SETUPS = 10       # top 10 BUY + top 10 SELL in post-market report
 
 # Scoring weights (must sum sensibly; higher = more influence)
 WEIGHTS = {

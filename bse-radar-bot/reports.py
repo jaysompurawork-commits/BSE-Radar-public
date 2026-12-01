@@ -433,8 +433,12 @@ def build_signal_block(rank, ticker, name, bse_code, sector, info, regime_emoji,
     )
 
 
-def _scan_watchlist(fetch_kwargs, min_conf=MIN_CONFIDENCE_SHOW, limit=None):
-    """Fetch + score every watchlist ticker; return ranked list."""
+def _scan_watchlist(fetch_kwargs, limit=None):
+    """Fetch + score every watchlist ticker; return ALL scored stocks ranked by confidence.
+
+    No confidence / quality gating here: the user wants Top 10 BUY and Top 10 SELL
+    in every message regardless of confidence. Callers slice the top of each side.
+    """
     from config import WATCHLIST
     import yfinance as yf
 
@@ -445,11 +449,6 @@ def _scan_watchlist(fetch_kwargs, min_conf=MIN_CONFIDENCE_SHOW, limit=None):
             if df is None or df.empty or len(df) < 25:
                 continue
             sig = compute_score(df, ticker)
-            # Accuracy gate: only high-quality setups pass
-            if sig["confidence"] < min_conf:
-                continue
-            if not sig.get("quality_pass", False):
-                continue
             ranked.append((ticker, info_dict["name"], info_dict["bse_code"],
                            info_dict.get("sector", "-"), sig))
         except Exception as exc:
@@ -460,6 +459,61 @@ def _scan_watchlist(fetch_kwargs, min_conf=MIN_CONFIDENCE_SHOW, limit=None):
     return ranked
 
 
+def build_top_lists(ranked, top_n=10):
+    """Split ranked picks into Top N BUY and Top N SELL tables.
+
+    Returns (buy_rows, sell_rows); each row is a dict with rank, name, bse_code,
+    sector, signal, confidence, entry, target1, target2, stop_loss, rr_ratio,
+    hold_mins, hold. If fewer than top_n exist on a side, returns what's available.
+    """
+    buys = [r for r in ranked if r[4]["signal"] == "BUY"]
+    sells = [r for r in ranked if r[4]["signal"] == "SELL"]
+
+    def rows(picks):
+        out = []
+        for i, (ticker, name, bse_code, sector, sig) in enumerate(picks[:top_n], 1):
+            out.append({
+                "rank": i,
+                "ticker": ticker,
+                "name": name,
+                "bse_code": bse_code,
+                "sector": sector,
+                "signal": sig["signal"],
+                "confidence": sig["confidence"],
+                "entry": sig["entry"],
+                "target1": sig["target1"],
+                "target2": sig["target2"],
+                "stop_loss": sig["stop_loss"],
+                "rr_ratio": sig["rr_ratio"],
+                "hold_mins": sig["hold_mins"],
+                "hold": holding_window(sig),
+            })
+        return out
+
+    return rows(buys), rows(sells)
+
+
+def top_list_table(rows, side_label, session_word="INTRADAY") -> str:
+    """Render one side of the Top-10 table (BUY or SELL) with full trade details.
+
+    Each row: rank, name, BSE code, sector, signal, confidence, price,
+    target 1, max profit target 2, stop loss, hold window (mins).
+    """
+    emoji = "🟢" if side_label == "BUY" else "🔴"
+    lines = [f"{emoji} <b>TOP {len(rows)} {side_label} — {session_word}</b>"]
+    lines.append("━━━━━━━━━━━━━━━━━━━━")
+    for r in rows:
+        side = r["signal"]
+        t1_word = f"T1 {fmt(r['target1'])}" if side == "BUY" else f"T1 {fmt(r['target1'])}"
+        t2_word = f"MaxProfit {fmt(r['target2'])}" if side == "BUY" else f"MaxProfit {fmt(r['target2'])}"
+        sl_word = f"SL {fmt(r['stop_loss'])}" if side == "BUY" else f"SL {fmt(r['stop_loss'])}"
+        lines.append(
+            f"{r['rank']}. <b>{r['name']}</b> | BSE: {r['bse_code']} | {r['sector']} | {side} | Conf: {r['confidence']}%\n"
+            f"   Price: {fmt(r['entry'])} | 🎯 {t1_word} | 🚀 {t2_word} | 🛡️ {sl_word} | Hold: {r['hold']} (intraday)\n"
+        )
+    return "\n".join(lines)
+
+
 def _fetch(ticker, period="5d", interval="5m", min_rows=25):
     from indicators import fetch_with_fallback
     return fetch_with_fallback(ticker, period, interval, min_rows=min_rows)
@@ -468,7 +522,7 @@ def _fetch(ticker, period="5d", interval="5m", min_rows=25):
 # ── Report builders ───────────────────────────────────────────────────────────
 
 def build_pre_market_report() -> str:
-    """Morning brief — top conviction picks."""
+    """Morning brief — top conviction picks (Top 10 BUY + Top 10 SELL)."""
     today = ist_today().strftime("%d %b %Y")
     now_str = now_ist().strftime("%I:%M:%S %p IST")
     regime_score, regime_text = _market_regime()
@@ -484,26 +538,18 @@ def build_pre_market_report() -> str:
     )
     lines = [header]
 
-    ranked = _scan_watchlist({"period": "5d", "interval": "5m", "min_rows": 40},
-                             min_conf=MIN_CONFIDENCE_SHOW, limit=PRE_MARKET_MAX_PICKS)
+    ranked = _scan_watchlist({"period": "5d", "interval": "5m", "min_rows": 40})
 
-    if not ranked:
-        lines.append("⚪ No high-conviction setups today. Market is neutral — wait for clarity.\n")
-        lines.append(f"🔔 Next market open: {next_market_open_str()}\n")
-        lines.append(f"{SEBI_DISCLAIMER_SHORT}")
-        return "\n".join(lines)
+    buy_rows, sell_rows = build_top_lists(ranked, top_n=PRE_MARKET_MAX_PICKS)
 
-    # Top conviction pick first
-    top = ranked[0]
-    lines.append(build_signal_block(1, top[0], top[1], top[2], top[3], top[4], regime_emoji, regime_text))
-    lines.append(f"⏰ Alert Time: {today} {now_str}\n\n")
-
-    for i, (ticker, name, bse_code, sector, sig) in enumerate(ranked[1:], 2):
-        lines.append(build_signal_block(i, ticker, name, bse_code, sector, sig, regime_emoji, regime_text))
-        lines.append(f"⏰ Alert Time: {today} {now_str}\n\n")
+    lines.append(top_list_table(buy_rows, "BUY", "PRE-MARKET"))
+    lines.append("")
+    lines.append(top_list_table(sell_rows, "SELL", "PRE-MARKET"))
+    lines.append("")
 
     lines.append(
         f"📊 Data: Real NSE/BSE prices (yfinance) · Targets ±{TARGET1_PCT}%/{TARGET2_PCT}% · SL ±{STOPLOSS_PCT}%\n"
+        f"🔔 Next market open: {next_market_open_str()}\n"
         f"{SEBI_DISCLAIMER_SHORT}\n"
         f"🤖 BSE Radar Bot v7.0 | Pre-market 9:00 AM IST"
     )
@@ -511,7 +557,7 @@ def build_pre_market_report() -> str:
 
 
 def build_intraday_report() -> str:
-    """Live intraday scanner — top signals right now."""
+    """Live intraday scanner — Top 10 BUY + Top 10 SELL signals right now."""
     now_str = now_ist().strftime("%I:%M:%S %p IST")
     today = ist_today().strftime("%d %b %Y")
     regime_score, regime_text = _market_regime()
@@ -523,18 +569,15 @@ def build_intraday_report() -> str:
         f"🏛️ Market: {regime_emoji} {regime_text}\n"
     )
 
-    ranked = _scan_watchlist({"period": "5d", "interval": "5m", "min_rows": 40},
-                             min_conf=MIN_CONFIDENCE_SHOW, limit=INTRADAY_MAX_PICKS)
+    ranked = _scan_watchlist({"period": "5d", "interval": "5m", "min_rows": 40})
+
+    buy_rows, sell_rows = build_top_lists(ranked, top_n=INTRADAY_MAX_PICKS)
+
     lines = [header]
-
-    if not ranked:
-        lines.append("⚪ No high-confidence intraday signals right now.\n")
-        lines.append(f"{SEBI_DISCLAIMER_SHORT}")
-        return "\n".join(lines)
-
-    for i, (ticker, name, bse_code, sector, sig) in enumerate(ranked, 1):
-        lines.append(build_signal_block(i, ticker, name, bse_code, sector, sig, regime_emoji, regime_text))
-        lines.append(f"⏰ {today} {now_str}\n\n")
+    lines.append(top_list_table(buy_rows, "BUY", "INTRADAY"))
+    lines.append("")
+    lines.append(top_list_table(sell_rows, "SELL", "INTRADAY"))
+    lines.append("")
 
     lines.append(
         f"📊 Data: Real NSE/BSE 5-min prices · Scanner active 9:00 AM–3:15 PM IST, every 10 min\n"
@@ -601,19 +644,17 @@ def build_post_market_report() -> str:
             lines.append(f"  🔴 {r['name']}: {fmt(r['last'])} ({r['chg']:.2f}%)\n")
         lines.append("")
 
-    # Key setups for next session
-    ranked = _scan_watchlist({"period": "5d", "interval": "1d", "min_rows": 25},
-                             min_conf=MIN_CONFIDENCE_SHOW, limit=POST_MARKET_SETUPS)
-    if ranked:
-        lines.append("🎯 Key Setups — Next Session:\n")
-        for i, (ticker, name, bse_code, sector, sig) in enumerate(ranked, 1):
-            arrow = "🟢" if sig["signal"] == "BUY" else "🔴"
-            lines.append(
-                f"  {arrow} {name}: {sig['signal']} ({sig['confidence']}% Conf)\n"
-                f"     ↳ Close: {fmt(sig['entry'])} | Entry: {fmt(sig['entry'])} | "
-                f"T1: {fmt(sig['target1'])} | SL: {fmt(sig['stop_loss'])}\n"
-            )
-        lines.append("")
+    # Key setups for next session — Top 10 BUY + Top 10 SELL
+    ranked = _scan_watchlist({"period": "60d", "interval": "1d", "min_rows": 25},
+                             limit=POST_MARKET_SETUPS * 2)
+
+    buy_rows, sell_rows = build_top_lists(ranked, top_n=POST_MARKET_SETUPS)
+    lines.append("🎯 Top 10 BUY — Next Session:\n")
+    lines.append(top_list_table(buy_rows, "BUY", "NEXT SESSION"))
+    lines.append("")
+    lines.append("🎯 Top 10 SELL — Next Session:\n")
+    lines.append(top_list_table(sell_rows, "SELL", "NEXT SESSION"))
+    lines.append("")
 
     lines.append(
         f"📰 Media Sentiment: {mkt_label}\n"
