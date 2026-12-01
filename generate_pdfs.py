@@ -6,16 +6,20 @@ Each subject folder under EXAM/answers and notes contains exactly TWO PDFs:
 
 Uses ReportLab. No emoji, no black/blue boxes, drawable line diagrams in answer keys,
 detailed, readable, correct spelling. Every question carries its exam mark value.
+Where a question bank already gives answers, they are copy-pasted verbatim from
+verbatim_qa.py (sourced from easy_answers_extracted.txt).
 """
 import os
 from reportlab.lib.pagesizes import A4
+
+from verbatim_qa import VERBATIM_QA, get_verbatim
 from reportlab.lib.units import mm
 from reportlab.lib.colors import HexColor, white
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_JUSTIFY
 from reportlab.platypus import (
     BaseDocTemplate, PageTemplate, Frame, Paragraph, Spacer,
-    Table, TableStyle, HRFlowable, Flowable, Image
+    Table, TableStyle, HRFlowable, Flowable, Image, PageBreak
 )
 
 # ===========================================================================
@@ -117,6 +121,40 @@ S_NOTE_H  = st("noteH",  fontName="Helvetica-Bold", fontSize=10.5, leading=13,
 S_STEP    = st("step",   fontSize=10, leading=14.5, leftIndent=14, spaceAfter=3)
 
 
+def cover_page(flow, subject_name, doc_type):
+    """Add a professional cover page (Subject + doc type + prepared-by info)."""
+    flow.append(Spacer(1, 26 * mm))
+    flow.append(Paragraph("B.Sc. Semester — III", st("cv_course",
+        fontName="Helvetica", fontSize=12, leading=16,
+        textColor=MUTED, alignment=TA_CENTER, spaceAfter=2)))
+    flow.append(HRFlowable(width="60%", thickness=1.0, color=PRIMARY,
+                           spaceBefore=4, spaceAfter=18,
+                           hAlign="CENTER"))
+    flow.append(Paragraph(subject_name, st("cv_subject",
+        fontName="Helvetica-Bold", fontSize=24, leading=30,
+        textColor=PRIMARY, alignment=TA_CENTER, spaceAfter=8)))
+    flow.append(Paragraph(doc_type, st("cv_type",
+        fontName="Helvetica", fontSize=16, leading=20,
+        textColor=SECONDARY, alignment=TA_CENTER, spaceAfter=22)))
+    flow.append(HRFlowable(width="60%", thickness=1.0, color=PRIMARY,
+                           spaceBefore=4, spaceAfter=22,
+                           hAlign="CENTER"))
+    flow.append(Paragraph("Prepared by: Jay", st("cv_prep",
+        fontName="Helvetica", fontSize=11, leading=15,
+        textColor=INK, alignment=TA_CENTER, spaceAfter=2)))
+    flow.append(Paragraph("jaysompurawork@gmail.com", st("cv_email",
+        fontName="Helvetica", fontSize=10, leading=14,
+        textColor=MUTED, alignment=TA_CENTER, spaceAfter=2)))
+    flow.append(Paragraph("Session 2026-27", st("cv_year",
+        fontName="Helvetica", fontSize=10, leading=14,
+        textColor=MUTED, alignment=TA_CENTER, spaceAfter=30)))
+    flow.append(Paragraph("Subject-wise Answer Keys & Notes — clean, detailed, "
+                          "and cross-checked against question banks.", st("cv_note",
+        fontName="Helvetica-Oblique", fontSize=9, leading=12,
+        textColor=MUTED, alignment=TA_CENTER, spaceAfter=0)))
+    flow.append(PageBreak())
+
+
 def on_page(canvas, doc):
     canvas.saveState()
     canvas.setFillColor(PRIMARY)
@@ -161,6 +199,36 @@ def Q(flow, qtext, ans_content, kind="long", marks="4 marks"):
         flow.append(Paragraph(ans_content, S_ANSWER))
     flow.append(HRFlowable(width="100%", thickness=0.5, color=LINE,
                            spaceBefore=2, spaceAfter=8))
+
+
+def VQ(flow, qtext, subject_key, marks="4 marks"):
+    """Append a question+answer using the verbatim answer from the question bank.
+
+    Looks up the verbatim answer for `qtext` under `subject_key` from
+    verbatim_qa.py (sourced from easy_answers_extracted.txt). Falls back to a
+    clear note if no verbatim answer is recorded for that question.
+    """
+    answer = get_verbatim(subject_key, qtext)
+    if answer is None:
+        answer = f"<i>[Verbatim answer not recorded in question bank for: {qtext}]</i>"
+    Q(flow, qtext, answer, kind="long", marks=marks)
+
+
+def verbatim_section(flow, subject_key):
+    """Render all verbatim question-bank answers for a subject (copy-pasted as-is).
+
+    Every answer is taken verbatim from easy_answers_extracted.txt via
+    verbatim_qa.py, so nothing is re-authored here. Questions are shown with
+    an honest mark label based on answer length.
+    """
+    qa_list = VERBATIM_QA.get(subject_key, [])
+    if not qa_list:
+        return
+    section(flow, f"Verbatim Question-Bank Answers — {subject_key} (copy-pasted as-is from question bank)")
+    for qtext, answer in qa_list:
+        marks = "2 marks" if len(answer) < 90 else "4 marks"
+        Q(flow, qtext, answer, kind="long", marks=marks)
+    flow.append(Spacer(1, 6))
 
 
 def section(flow, title):
@@ -884,7 +952,7 @@ def build_biotechniques_answer(flow):
       "An electron microscope uses a beam of electrons (instead of light) and electromagnetic lenses. Because electrons have much shorter wavelengths than visible light, electron microscopes have far higher resolution (down to ~0.1 nm vs ~200 nm for light) and magnification (up to ~1,000,000x), revealing viruses, macromolecules, and internal cell ultrastructure. Limitations: specimens must be vacuum-dried, thin-sectioned (TEM), and are usually dead; cannot view living cells.",
       marks="4 marks")
 
-
+    verbatim_section(flow, "BIOTECH")
 # ===========================================================================
 # PLANT DIVERSITY (BBOT3PDY) — Notes + Answer Key
 # ===========================================================================
@@ -1267,6 +1335,8 @@ def build_plantdiversity_answer(flow):
     Q(flow, "Explain the basic differences between Gymnosperms and Angiosperms with suitable examples.",
       "Gymnosperms: naked seeds (no ovary/fruit), no true flowers, cones/strobili, mainly woody, wind pollination, tracheids in xylem, e.g., Cycas, Pinus. Angiosperms: seeds enclosed within ovary (fruit), true flowers and fruits, double fertilization, most diverse, vessels present in xylem, e.g., mango, pea, maize, wheat.", marks="4 marks")
 
+    verbatim_section(flow, "PDY")
+
 
 # ===========================================================================
 # BIOSTATISTICS (BSEC3BIS) — Notes + Answer Key
@@ -1578,7 +1648,7 @@ def build_biostatistics_answer(flow):
 
     Q(flow, "A physician measures blood pressure in n = 40 hypertension patients. Sample mean = 130 mmHg, SD = 20 mmHg. Compute the Z-score for a patient with BP = 97 mmHg.",
       data_z_table, kind="table", marks="4 marks")
-
+    verbatim_section(flow, "BIS")
     flow.append(Spacer(1, 4))
 
 
@@ -1700,6 +1770,7 @@ def build_ebt_answer(flow):
       marks="4 marks")
     flow.append(line_diagram("Sanitary landfill section", draw_line_landfill))
     flow.append(Spacer(1, 4))
+    verbatim_section(flow, "EBT")
 
 
 # ===========================================================================
@@ -1802,6 +1873,7 @@ def build_wmt_answer(flow):
       marks="4 marks")
     flow.append(line_diagram("Sanitary landfill section", draw_line_landfill))
     flow.append(Spacer(1, 4))
+    verbatim_section(flow, "WMT")
 
 
 # ===========================================================================
@@ -1990,6 +2062,7 @@ def build_genetics_answer(flow):
     Q(flow, "Short note on mechanism of crossing over.",
       "During prophase I of meiosis, homologous chromosomes pair (synapsis) forming bivalents/tetrads. Non-sister chromatids break at corresponding points and rejoin (chiasmata), exchanging segments. This produces recombinant chromatids and increases genetic variation.",
       marks="4 marks")
+    verbatim_section(flow, "GENETICS")
 
 
 # ===========================================================================
@@ -2098,6 +2171,8 @@ def build_comm_answer(flow):
     Q(flow, "Explain the components of an email.",
       "An email has the following components: <b>Sender</b> (the person who composes and sends the message); <b>Recipient</b> (the person(s) who receive it — To, CC, or BCC); <b>Subject Line</b> (a brief title summarising the content); <b>Body</b> (the main content/message); <b>Attachment</b> (files, images, or documents sent along); <b>Signature</b> (a closing section with the sender's name and contact details).",
       marks="4 marks")
+
+    verbatim_section(flow, "COMM")
 
 
 # ===========================================================================
@@ -2516,12 +2591,14 @@ if __name__ == "__main__":
         os.makedirs(answers_subj, exist_ok=True)
         doc = make_doc(os.path.join(answers_subj, "Answer Key.pdf"))
         flow = []
+        cover_page(flow, subject_dir_name, "Answer Key")
         answer_build(flow)
         doc.build(flow)
         print("Built:", os.path.join(answers_subj, "Answer Key.pdf"))
 
         doc = make_doc(os.path.join(answers_subj, "Notes.pdf"))
         flow = []
+        cover_page(flow, subject_dir_name, "Notes")
         notes_build(flow)
         doc.build(flow)
         print("Built:", os.path.join(answers_subj, "Notes.pdf"))
