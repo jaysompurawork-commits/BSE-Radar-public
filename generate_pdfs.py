@@ -822,52 +822,18 @@ def build_biotechniques_answer(flow):
       "K = (concentration of solute in stationary phase) / (concentration of solute in mobile phase). A higher K means greater attraction to the stationary phase -> slower movement and lower Rf/retention; a lower K means faster movement. Components with different K values under the same conditions are separated.",
       marks="4 marks")
 
-    data_force_table = Table([
-        ["Type", "Basis"],
-        ["Adsorption chromatography", "Separation based on differential adsorption to a solid surface"],
-        ["Partition chromatography", "Separation based on differential partitioning between two liquid phases"],
-        ["Ion-exchange chromatography", "Separation based on charge; ions exchanged with a resin"],
-        ["Affinity chromatography", "Separation based on specific ligand–target binding (e.g., antibody–antigen)"],
-        ["Permeation/Exclusion (size-exclusion)", "Separation based on molecular size (molecular sieving)"],
-    ], colWidths=[44*mm, 78*mm])
-    data_force_table.setStyle(TableStyle([
-        ("BACKGROUND", (0,0), (-1,0), SECONDARY),
-        ("TEXTCOLOR", (0,0), (-1,0), white),
-        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
-        ("FONTSIZE", (0,0), (-1,-1), 8.5),
-        ("FONTNAME", (0,1), (-1,-1), "Helvetica"),
-        ("GRID", (0,0), (-1,-1), 0.5, LINE),
-        ("ROWBACKGROUNDS", (0,1), (-1,-1), [white, LIGHT]),
-        ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-        ("TOPPADDING", (0,0), (-1,-1), 3),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 3),
-        ("LEFTPADDING", (0,0), (-1,-1), 4),
-        ("RIGHTPADDING", (0,0), (-1,-1), 4),
-    ]))
-    Q(flow, "Classify chromatography based on nature of forces operating.", data_force_table, kind="table", marks="4 marks")
+    data_force_prose = ("<b>Adsorption chromatography</b> — separation based on differential adsorption to a solid surface.<br/>"
+        "<b>Partition chromatography</b> — separation based on differential partitioning between two liquid phases.<br/>"
+        "<b>Ion-exchange chromatography</b> — separation based on charge; ions exchanged with a resin.<br/>"
+        "<b>Affinity chromatography</b> — separation based on specific ligand–target binding (e.g., antibody–antigen).<br/>"
+        "<b>Permeation/Exclusion (size-exclusion)</b> — separation based on molecular size (molecular sieving).")
+    Q(flow, "Classify chromatography based on nature of forces operating.", data_force_prose, marks="4 marks")
 
-    data_phase_table = Table([
-        ["Mobile phase", "Stationary phase", "Examples"],
-        ["Gas", "Solid (Gas-Solid Chromatography, GSC)", "GSC"],
-        ["Gas", "Liquid (Gas-Liquid Chromatography, GLC)", "GLC"],
-        ["Liquid", "Solid (Liquid-Solid Chromatography, LSC)", "Column, TLC"],
-        ["Liquid", "Liquid (Liquid-Liquid Chromatography, LLC)", "Paper, HPLC"],
-    ], colWidths=[28*mm, 56*mm, 38*mm])
-    data_phase_table.setStyle(TableStyle([
-        ("BACKGROUND", (0,0), (-1,0), SECONDARY),
-        ("TEXTCOLOR", (0,0), (-1,0), white),
-        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
-        ("FONTSIZE", (0,0), (-1,-1), 8.5),
-        ("FONTNAME", (0,1), (-1,-1), "Helvetica"),
-        ("GRID", (0,0), (-1,-1), 0.5, LINE),
-        ("ROWBACKGROUNDS", (0,1), (-1,-1), [white, LIGHT]),
-        ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-        ("TOPPADDING", (0,0), (-1,-1), 3),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 3),
-        ("LEFTPADDING", (0,0), (-1,-1), 4),
-        ("RIGHTPADDING", (0,0), (-1,-1), 4),
-    ]))
-    Q(flow, "Classify chromatography based on stationary and mobile phase.", data_phase_table, kind="table", marks="4 marks")
+    data_phase_prose = ("<b>Gas–Solid (GSC)</b> — gas mobile phase, solid stationary phase.<br/>"
+        "<b>Gas–Liquid (GLC)</b> — gas mobile phase, liquid stationary phase.<br/>"
+        "<b>Liquid–Solid (LSC)</b> — liquid mobile phase, solid stationary phase (column, TLC).<br/>"
+        "<b>Liquid–Liquid (LLC)</b> — liquid mobile phase, liquid stationary phase (paper, HPLC).")
+    Q(flow, "Classify chromatography based on stationary and mobile phase.", data_phase_prose, marks="4 marks")
 
     Q(flow, "Paper Chromatography — principle and procedure.",
       "<b>Principle:</b> partition chromatography — compounds partition between water held in the cellulose fibers of paper (stationary liquid phase) and a non-aqueous solvent moving by capillary action (mobile phase). Components more soluble in the mobile phase travel farther.<br/><b>Procedure:</b> spot the sample near the bottom of a Whatman No. 1 paper strip; suspend the paper in a sealed chamber with solvent below the spot; the solvent rises by capillary action, separating components; dry the paper and locate spots using a spraying reagent (for colorless compounds). <b>Rf value</b> = distance traveled by compound / distance traveled by solvent front.",
@@ -913,30 +879,13 @@ def build_biotechniques_answer(flow):
       "Microscopy is the technique of using microscopes to view objects too small to be seen by the naked eye. It magnifies small specimens and (in many forms) provides contrast and resolution to reveal fine structure.",
       marks="2 marks")
 
-    data_micro_table = Table([
-        ["Type", "Principle/Use"],
-        ["Light (bright-field) microscopy", "Visible light passes through specimen; used for stained cells, bacteria, tissue sections"],
-        ["Phase-contrast microscopy", "Converts refractive-index differences into contrast; views living unstained cells"],
-        ["Fluorescence microscopy", "Specimen stained with fluorophores emits light when illuminated; used for tagged proteins, DNA"],
-        ["Electron microscopy (TEM)", "Transmits electron beam through ultra-thin specimen; very high resolution for internal ultrastructure"],
-        ["Electron microscopy (SEM)", "Scans electron beam over surface; gives 3D-like images of surface topography"],
-        ["Dark-field microscopy", "Illuminates specimen with scattered light; useful for live, unstained, motile organisms (e.g., spirochetes)"],
-    ], colWidths=[44*mm, 78*mm])
-    data_micro_table.setStyle(TableStyle([
-        ("BACKGROUND", (0,0), (-1,0), SECONDARY),
-        ("TEXTCOLOR", (0,0), (-1,0), white),
-        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
-        ("FONTSIZE", (0,0), (-1,-1), 8.5),
-        ("FONTNAME", (0,1), (-1,-1), "Helvetica"),
-        ("GRID", (0,0), (-1,-1), 0.5, LINE),
-        ("ROWBACKGROUNDS", (0,1), (-1,-1), [white, LIGHT]),
-        ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-        ("TOPPADDING", (0,0), (-1,-1), 3),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 3),
-        ("LEFTPADDING", (0,0), (-1,-1), 4),
-        ("RIGHTPADDING", (0,0), (-1,-1), 4),
-    ]))
-    Q(flow, "Types of microscopy and their uses.", data_micro_table, kind="table", marks="4 marks")
+    data_micro_prose = ("<b>Light (bright-field) microscopy</b> — visible light passes through specimen; used for stained cells, bacteria, tissue sections.<br/>"
+        "<b>Phase-contrast microscopy</b> — converts refractive-index differences into contrast; views living unstained cells.<br/>"
+        "<b>Fluorescence microscopy</b> — specimen stained with fluorophores emits light when illuminated; used for tagged proteins, DNA.<br/>"
+        "<b>Electron microscopy (TEM)</b> — transmits electron beam through ultra-thin specimen; very high resolution for internal ultrastructure.<br/>"
+        "<b>Electron microscopy (SEM)</b> — scans electron beam over surface; gives 3D-like images of surface topography.<br/>"
+        "<b>Dark-field microscopy</b> — illuminates specimen with scattered light; useful for live, unstained, motile organisms (e.g., spirochetes).")
+    Q(flow, "Types of microscopy and their uses.", data_micro_prose, marks="4 marks")
     flow.append(line_diagram("Compound light microscope — labeled parts", draw_line_microscope))
     flow.append(Spacer(1, 4))
 
@@ -1533,28 +1482,11 @@ def build_biostatistics_answer(flow):
       "Ordered data: 6, 7, 8, 9, 10, 12, 15. With 7 observations, the middle (4th) value is 9. So the median is 9.",
       marks="2 marks")
 
-    data_ct_table = Table([
-        ["Measure", "Data: 4, 6, 7, 7, 8, 9, 10, 7, 12", "Result"],
-        ["Mean", "Sum = 70, n = 9", "70/9 ~ 7.78"],
-        ["Median", "Ordered: 4,6,7,7,7,8,9,10,12 -> 5th value", "8"],
-        ["Mode", "Most frequent value", "7 (appears 3 times)"],
-    ], colWidths=[26*mm, 82*mm, 34*mm])
-    data_ct_table.setStyle(TableStyle([
-        ("BACKGROUND", (0,0), (-1,0), SECONDARY),
-        ("TEXTCOLOR", (0,0), (-1,0), white),
-        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
-        ("FONTSIZE", (0,0), (-1,-1), 8.5),
-        ("FONTNAME", (0,1), (-1,-1), "Helvetica"),
-        ("GRID", (0,0), (-1,-1), 0.5, LINE),
-        ("ROWBACKGROUNDS", (0,1), (-1,-1), [white, LIGHT]),
-        ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-        ("TOPPADDING", (0,0), (-1,-1), 3),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 3),
-        ("LEFTPADDING", (0,0), (-1,-1), 4),
-        ("RIGHTPADDING", (0,0), (-1,-1), 4),
-    ]))
+    data_ct_prose = ("<b>Mean:</b> sum = 70, n = 9 → 70/9 ~ 7.78.<br/>"
+        "<b>Median:</b> ordered: 4,6,7,7,7,8,9,10,12 → 5th value = 8.<br/>"
+        "<b>Mode:</b> most frequent value = 7 (appears 3 times).")
     Q(flow, "Calculate the mean, median, and mode for the following data: 4, 6, 7, 7, 8, 9, 10, 7, 12.",
-      data_ct_table, kind="table", marks="4 marks")
+      data_ct_prose, marks="4 marks")
 
     Q(flow, "Explain the differences between mean, median, and mode with suitable examples.",
       "For data 2, 3, 3, 4, 100: mean = 22.4 (pulled up by 100), median = 3, mode = 3. This shows mean is affected by the extreme value 100 while median and mode are not.",
@@ -1595,26 +1527,6 @@ def build_biostatistics_answer(flow):
       "Level of Significance (alpha): predetermined probability of Type I error (rejecting H0 when true), set before analysis (typically 0.05).<br/>Critical Region: set of extreme values of the test statistic whose total probability under H0 equals alpha.<br/>Decision: compute the test statistic; if it falls in the critical region (p-value <= alpha), reject H0. Otherwise fail to reject H0 — result consistent with chance variation.",
       marks="2 marks")
 
-    data_z_table = Table([
-        ["Given", "X = 97 mmHg, xbar = 130 mmHg, s = 20 mmHg"],
-        ["Formula", "Z = (X - xbar) / s"],
-        ["Substitution", "Z = (97 - 130) / 20 = -33 / 20"],
-        ["Result", "Z = -1.65"],
-    ], colWidths=[30*mm, 92*mm])
-    data_z_table.setStyle(TableStyle([
-        ("BACKGROUND", (0,0), (-1,0), SECONDARY),
-        ("TEXTCOLOR", (0,0), (-1,0), white),
-        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
-        ("FONTSIZE", (0,0), (-1,-1), 8.5),
-        ("FONTNAME", (0,1), (-1,-1), "Helvetica"),
-        ("GRID", (0,0), (-1,-1), 0.5, LINE),
-        ("ROWBACKGROUNDS", (0,1), (-1,-1), [white, LIGHT]),
-        ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-        ("TOPPADDING", (0,0), (-1,-1), 3),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 3),
-        ("LEFTPADDING", (0,0), (-1,-1), 4),
-        ("RIGHTPADDING", (0,0), (-1,-1), 4),
-    ]))
     z_steps = [Paragraph("Step 1 — Given values: X = 97 mmHg, xbar = 130 mmHg, s = 20 mmHg.", S_STEP),
                Paragraph("Step 2 — Formula: Z = (X - xbar) / s.", S_STEP),
                Paragraph("Step 3 — Substitution: Z = (97 - 130) / 20 = -33 / 20.", S_STEP),
@@ -1623,31 +1535,14 @@ def build_biostatistics_answer(flow):
     Q(flow, "Compute the standard Z-score for an individual patient whose blood pressure is 97 mmHg (sample n=40, mean BP=130 mmHg, SD=20 mmHg).",
       z_steps, marks="4 marks")
 
-    data_t_table = Table([
-        ["Given", "mu = 160 bpm, n = 13, xbar = 147 bpm, s = 27.5 bpm, df = 12"],
-        ["Step 1 — SE", "SE = s / sqrt(n) = 27.5 / sqrt(13) = 27.5 / 3.6056 ~ 7.63 bpm"],
-        ["Step 2 — t-statistic", "t = (xbar - mu) / SE = (147 - 160) / 7.63 = -13 / 7.63 ~ -1.70"],
-        ["Decision", "|t| = 1.70 < critical t (~2.179 at alpha=0.05, df=12); p ~ 0.114 > 0.05 -> fail to reject H0"],
-    ], colWidths=[34*mm, 88*mm])
-    data_t_table.setStyle(TableStyle([
-        ("BACKGROUND", (0,0), (-1,0), SECONDARY),
-        ("TEXTCOLOR", (0,0), (-1,0), white),
-        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
-        ("FONTSIZE", (0,0), (-1,-1), 8.5),
-        ("FONTNAME", (0,1), (-1,-1), "Helvetica"),
-        ("GRID", (0,0), (-1,-1), 0.5, LINE),
-        ("ROWBACKGROUNDS", (0,1), (-1,-1), [white, LIGHT]),
-        ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
-        ("TOPPADDING", (0,0), (-1,-1), 3),
-        ("BOTTOMPADDING", (0,0), (-1,-1), 3),
-        ("LEFTPADDING", (0,0), (-1,-1), 4),
-        ("RIGHTPADDING", (0,0), (-1,-1), 4),
-    ]))
+    data_t_prose = ("<b>Step 1 — SE:</b> SE = s / sqrt(n) = 27.5 / sqrt(13) = 27.5 / 3.6056 ~ 7.63 bpm.<br/>"
+        "<b>Step 2 — t-statistic:</b> t = (xbar - mu) / SE = (147 - 160) / 7.63 = -13 / 7.63 ~ -1.70.<br/>"
+        "<b>Decision:</b> |t| = 1.70 < critical t (~2.179 at alpha = 0.05, df = 12); p ~ 0.114 > 0.05 → fail to reject H0. The drug's effect is not statistically significant.")
     Q(flow, "The normal mean resting feline heart rate is mu = 160 bpm. A trial drug given to n = 13 cats yields xbar = 147 bpm, s = 27.5 bpm. Calculate the Student's t-statistic and conclude about the drug's effect.",
-      data_t_table, kind="table", marks="4 marks")
+      data_t_prose, marks="4 marks")
 
     Q(flow, "A physician measures blood pressure in n = 40 hypertension patients. Sample mean = 130 mmHg, SD = 20 mmHg. Compute the Z-score for a patient with BP = 97 mmHg.",
-      data_z_table, kind="table", marks="4 marks")
+      z_steps, marks="4 marks")
     verbatim_section(flow, "BIS")
     flow.append(Spacer(1, 4))
 
